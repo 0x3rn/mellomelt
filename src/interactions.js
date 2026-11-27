@@ -1,5 +1,6 @@
 import {setupParallax} from './parallax.js';
 import {setupReveals} from './reveals.js';
+import {initialScoop,choose,isSelected,scoopSummary,scoopPrice} from './scoop.js';
 const q=(id,root=document)=>root.querySelector(`[data-node-id="${id}"]`);
 const optimizedImages=JSON.parse(document.querySelector('#image-assets')?.textContent||'{}');
 const status=document.querySelector('#status');let timer;
@@ -143,7 +144,7 @@ document.addEventListener('keydown',e=>{
 window.addEventListener('resize',()=>{if(!compact.matches)currentMenu?.close({immediate:true,restoreFocus:false});});
 // Additional builder and FAQ bindings are configured from each frame's node IDs.
 function builder(root,ids){
- const state={flavor:'Strawberry',base:'Cup',scoops:1,toppings:new Set(['Pistachios'])};
+ const state=initialScoop();
  const img=q(ids.image,root).querySelector('img');const summary=q(ids.summary,root),price=q(ids.price,root);let changed=false;
  const assets={Strawberry:'fc02e.png',Chocolate:'28ac8.png',Pistachio:'fbc62.png'};
  const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -171,10 +172,8 @@ function builder(root,ids){
    animate(img,{opacity:[.45,1],scale:[.97,1]},{duration:.38});
   }
   img.alt=state.flavor+' gelato';
-  updateText(summary,`${state.scoops} scoop${state.scoops===1?'':'s'} - ${state.base} - ${state.toppings.size} topping${state.toppings.size===1?'':'s'}`);
-  const extras={Sprinkles:.4,'Chocolate Sauce':.8,Carmel:.2,Marshmallows:.4,Pistachios:.1};
-  const total=5.6+(state.scoops-1)*2+(state.base==='Cup'?0:state.base==='Cone'?.5:1)+[...state.toppings].reduce((s,k)=>s+extras[k],0);
-  updateText(price,'$'+total.toFixed(2));
+  updateText(summary,scoopSummary(state));
+  updateText(price,scoopPrice(state));
  }
  for(const [group,values] of Object.entries(ids.groups))for(const [id,val] of values){
   const b=q(id,root);
@@ -184,11 +183,10 @@ function builder(root,ids){
   b.querySelectorAll('p').forEach(p=>p.style.color='inherit');
   activate(b,()=>{
    changed=true;
-   if(group==='toppings'){state.toppings.has(val)?state.toppings.delete(val):state.toppings.add(val);}else state[group]=val;
+   choose(state,group,val);
    for(const [bid,bval] of values){
     const button=q(bid,root);
-    const selected=group==='toppings'?state.toppings.has(bval):state[group]===bval;
-    button.setAttribute('aria-pressed',String(selected));
+    button.setAttribute('aria-pressed',String(isSelected(state,group,bval)));
    }
    animate(b,{scale:[1,.96,1.015,1]},{duration:.34});
    render();
